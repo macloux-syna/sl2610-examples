@@ -186,6 +186,7 @@ Check out the README.md files in each of the example folders.
 - [gemma_translation](gemma_translate/README.md) - translate text to other languages using Gemma3
 - [scene_description](scene_description/README.md) - describe a camera photo with LiquidAI LFM2-VL
 - [function_calling](Function_calling/README.md) - control a device with natural language
+- [homey_control_api](homey_control_api/README.md) - REST API and on-board text commands (English, French) for Homey Self-Hosted Server
 - [jellectronica](jellectronica/README.md) - turn a video stream into ambient music with Melody RNN
 
 
