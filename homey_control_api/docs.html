@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homey Control API</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical reference people scan, then copy from
+   IDEA a journal article: one reading column, wide figures breaking out, notes in the margin
+   PICTURE the request route: client → Control API → Homey SHS → device, with the call that crosses it
+   COLOUR white, ink #14110f, ultramarine #1d2bd8 for routes and methods, cool grey rules; night #0d0e18
+   TYPE Spectral 500 headings + Inter text, JetBrains Mono for code only
+   LAYOUT title and summary across the top, route diagram full width beneath; then sections in one column, tables wide; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#e8e8f0);--mute:light-dark(#5b5f6b,#9a9db0);--rule:light-dark(#dfe1e7,#262a3d);--blue:light-dark(#1d2bd8,#8b95ff);--soft:light-dark(#f2f3fb,#151830);--code:light-dark(#f6f6f8,#12142a);--ok:light-dark(#0a7a45,#52d18f);--red:light-dark(#b42318,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1040px;margin:0 auto;padding:0 max(5vw,16px)}
+header{padding-top:clamp(28px,5vw,60px)}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:500;letter-spacing:-.02em;line-height:1.1;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,50px);margin:0 0 14px}
+h2{font-size:30px;margin:56px 0 12px;padding-top:20px;border-top:1px solid var(--rule)}
+h3{font-size:21px;margin:34px 0 8px;font-weight:600}
+p{max-width:68ch;margin:0 0 14px}
+.lede{font-size:18px;color:var(--ink);max-width:62ch}
+.meta{color:var(--mute);font-size:14px}
+a{color:var(--blue)}
+code,pre{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:14px}
+code{background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);border:1px solid var(--rule);border-radius:8px;padding:14px 16px;margin:0;overflow-x:auto;line-height:1.5}
+pre code{background:none;padding:0;overflow-wrap:normal}
+.cb{position:relative;margin:10px 0 18px}
+.cb button{position:absolute;top:8px;right:8px;font:500 13px Inter,sans-serif;min-height:32px;padding:4px 12px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:6px;cursor:pointer}
+.cb button:hover{border-color:var(--blue);color:var(--blue)}
+.cb button:focus-visible,a:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+nav.scroll{display:flex;gap:6px 18px;overflow-x:auto;padding:12px 0;border-bottom:1px solid var(--rule);white-space:nowrap;font-size:15px;background:var(--bg)}
+nav.scroll a{flex:none;text-decoration:none;color:var(--mute);padding:6px 0}
+nav.scroll a:hover{color:var(--blue)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2}}
+.fig{position:relative;height:250px;margin:22px 0 8px;background:var(--soft);border-radius:10px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:Inter,sans-serif;paint-order:stroke;stroke:var(--soft);stroke-width:4px}
+.cap{color:var(--mute);font-size:14px;margin-top:6px}
+.tw{overflow-x:auto;margin:12px 0 20px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;font-size:14px;color:var(--mute);border-bottom:1px solid var(--ink);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--rule);padding:9px 10px 9px 0;vertical-align:top}
+td code{white-space:nowrap}
+.m{font:600 12px "JetBrains Mono",monospace;padding:2px 7px;border-radius:4px;color:#fff;background:var(--blue);white-space:nowrap}
+:root .m.get{background:var(--ok)}
+:root .m.del{background:#b42318}
+.ep{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:34px 0 6px}
+.ep h3{margin:0;font-family:"JetBrains Mono",monospace;font-size:17px;font-weight:400;letter-spacing:0;overflow-wrap:anywhere}
+.flow{margin:18px 0 22px;overflow-x:auto}.flow svg{display:block;width:100%;min-width:640px;height:auto;color:var(--ink)}.flow svg text{stroke:none;font-family:Inter,system-ui,sans-serif}.flow svg .mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11.5px}
+.note{border-left:3px solid var(--blue);padding:4px 0 4px 14px;color:var(--mute);font-size:15px;max-width:68ch;margin:12px 0}
+footer{margin:64px 0 40px;padding-top:16px;border-top:1px solid var(--rule);color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 6px 6px 0}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute)}.stack td:empty{display:none}.fig{height:330px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="wrap">
+  <h1>Homey Control API</h1>
+  <p class="lede">A small REST API that runs on the SL2619 board next to Homey Self-Hosted Server. It lets any script, app or tool list devices, switch lights on and off, set brightness or any other capability, and trigger flows over plain HTTP, using names instead of Homey ids.</p>
+  <p class="meta">Version 1.3.0 · Base URL <code>http://&lt;board-ip&gt;:8090</code> · JSON in, JSON out · Live copy of this page: <code>/docs</code></p>
+  <div class="fig" id="route" role="img" aria-label="Request route: your app sends HTTP to the Homey Control API on port 8090, which calls Homey Self-Hosted Server on port 4859 with the Homey API key, which drives the device."><svg id="rs"></svg></div>
+  <p class="cap">One call to switch a light: the Control API finds the device by name, checks the capability, then forwards the change to Homey. The built-in Dummy Light is answered by the Control API itself.</p>
+</header>
+
+<div class="wrap"><nav class="scroll" aria-label="Sections">
+  <a href="#quick-start">Quick start</a><a href="#example-test-switch">Test Switch example</a><a href="#text">Voice commands</a><a href="#auth">Authentication</a><a href="#architecture">Architecture</a><a href="#dummy">Dummy light</a><a href="#devices-ref">Naming devices</a><a href="#endpoints">Endpoints</a><a href="#capabilities">Capabilities</a><a href="#errors">Errors</a><a href="#setup">Setup</a>
+</nav></div>
+
+<main class="wrap">
+<h2 id="quick-start">Quick start: three calls cover most uses</h2>
+<p>Set the address and token once, list your lights, then switch one by name. Names are matched without regard to case, and a unique part of a name is enough.</p>
+<div class="cb"><pre><code>API=http://&lt;board-ip&gt;:8090
+TOKEN=your-api-token
+
+# What lights are there, and are they on?
+curl -H "X-API-Key: $TOKEN" $API/api/lights
+
+# Turn the ceiling light on, then dim it to 40 %
+curl -X POST -H "X-API-Key: $TOKEN" "$API/api/devices/Ceiling%20Light/on"
+curl -X POST -H "X-API-Key: $TOKEN" -d '{"value":40}' "$API/api/devices/Ceiling%20Light/dim"</code></pre></div>
+<p>The same from Python, with no extra package:</p>
+<div class="cb"><pre><code>import json, urllib.request
+
+API, TOKEN = "http://&lt;board-ip&gt;:8090", "your-api-token"
+
+def call(method, path, body=None):
+    req = urllib.request.Request(API + path, method=method,
+        data=json.dumps(body).encode() if body is not None else None,
+        headers={"X-API-Key": TOKEN, "Content-Type": "application/json"})
+    with urllib.request.urlopen(req) as r:
+        return json.load(r)
+
+call("POST", "/api/devices/Kitchen Lamp/toggle".replace(" ", "%20"))
+call("POST", "/api/lights/off")          # every light off</code></pre></div>
+
+<h2 id="example-test-switch">Example: switch the Homey virtual light "Test Switch" on and off</h2>
+<p><b>Test Switch</b> is a virtual light created in Homey with the Virtual Devices app, in the zone <code>Home</code>. Address it by name (<code>Test%20Switch</code> in a URL) or by its id <code>733472f7-2f03-47e6-8b11-e1ce8e688381</code>. Every call answers with the new state in <code>"on"</code>.</p>
+<div class="cb"><pre><code>API=http://&lt;board-ip&gt;:8090
+TOKEN=your-api-token
+
+curl -X POST -H "X-API-Key: $TOKEN" "$API/api/devices/Test%20Switch/on"       # turn on
+curl -X POST -H "X-API-Key: $TOKEN" "$API/api/devices/Test%20Switch/off"      # turn off
+curl -X POST -H "X-API-Key: $TOKEN" "$API/api/devices/Test%20Switch/toggle"   # flip
+curl -H "X-API-Key: $TOKEN" "$API/api/devices/Test%20Switch/capabilities/onoff"  # read state</code></pre></div>
+<p>Answer to <code>/on</code>:</p>
+<div class="cb"><pre><code>{ "device": { "id": "733472f7-2f03-47e6-8b11-e1ce8e688381", "name": "Test Switch" },
+  "capability": "onoff", "value": true, "previous": false, "on": true }</code></pre></div>
+<p>In Python, with the <code>call</code> helper above:</p>
+<div class="cb"><pre><code>call("POST", "/api/devices/Test%20Switch/on")
+call("POST", "/api/devices/Test%20Switch/off")</code></pre></div>
+<p>The change shows up in the Homey app right away. Setting a dim level (<code>/dim</code>) also turns the light on.</p>
+
+<h2 id="text">Voice commands: send the speech-to-text output, the board does the rest</h2>
+<p><code>POST /api/text</code> takes the raw text your speech-to-text engine produced, in French or English, works out which action and which device, room or flow it means, and runs it on Homey. The language model runs on the board itself, on the CPU: nothing leaves the local network.</p>
+<div class="cb"><pre><code># Plain text body: the simplest form for a decoder
+curl -X POST -H "X-API-Key: $TOKEN" -H "Content-Type: text/plain" \
+     --data-binary "éteins le test switch" $API/api/text
+
+# JSON body; dry_run only says what it understood, without touching any device
+curl -X POST -H "X-API-Key: $TOKEN" -d '{"text":"mets le test switch à 40 %","dry_run":true}' $API/api/text</code></pre></div>
+<p>Answer when it understood and acted. <code>say</code> is a short sentence in the language of the command, ready for text-to-speech on the decoder:</p>
+<div class="cb"><pre><code>{ "text": "set the coffee machine to 25 degrees",
+  "understood": { "action": "temperature", "value": 25,
+                  "target": { "kind": "device", "id": "32c39d24-…", "name": "Coffee machine" } },
+  "how": { "action": "keyword", "target": "name" },
+  "executed": true,
+  "result": { "device": { "name": "Coffee machine" }, "capability": "target_temperature",
+              "value": 25.0, "previous": 16, "celsius": 25.0 },
+  "say": "Coffee machine: set to 25 °C",
+  "timing_ms": 617 }</code></pre></div>
+<p>A question changes nothing and answers in <code>answers</code> and <code>say</code>:</p>
+<div class="cb"><pre><code>curl -X POST -H "X-API-Key: $TOKEN" -H "Content-Type: text/plain" \
+     --data-binary "est-ce que le test switch est allumé" $API/api/text
+{ "understood": { "action": "query", "what": "state", "target": { "name": "Test Switch", … } },
+  "executed": false,
+  "answers": [ { "device": { "name": "Test Switch" }, "values": { "onoff": false, "dim": 0.83 },
+                 "say": "Test Switch : éteint" } ],
+  "say": "Test Switch : éteint" }</code></pre></div>
+<p>A room or "all" acts on every member that can carry out the intent, and the answer carries <code>results</code>, one per device, instead of <code>result</code>. With <code>dry_run</code>, <code>would_change</code> lists the devices it would touch.</p>
+
+<h3>What it understands</h3>
+<p>The words give an intent; the target's own Homey capabilities decide which one carries it. "Ouvre" opens a blind but switches on a light; "on" arms an alarm or starts a vacuum.</p>
+<div class="tw"><table class="stack"><thead><tr><th>Intent</th><th>Examples</th><th>Homey capability, first one the device has</th></tr></thead><tbody>
+<tr><td><code>on</code> · <code>off</code></td><td>allume la lampe du salon · éteins tout · shut down the coffee machine · lance l'aspirateur · active l'alarme</td><td><code>onoff</code>, <code>homealarm_state</code> armed/disarmed, <code>vacuumcleaner_state</code> cleaning/docked</td></tr>
+<tr><td><code>dim</code></td><td>mets le salon à 40 % · la chambre à fond · plus fort · dim the bathroom to half</td><td><code>dim</code>, <code>fan_speed</code></td></tr>
+<tr><td><code>toggle</code></td><td>bascule la lampe · toggle the test switch</td><td><code>onoff</code></td></tr>
+<tr><td><code>temperature</code></td><td>set the coffee machine to 25 degrees · règle le thermostat à 21,5 · plus chaud dans le salon</td><td><code>target_temperature</code>, checked against the device's min and max; ±1 °C for warmer/cooler</td></tr>
+<tr><td><code>query</code></td><td>quelle est la température du salon · is the coffee machine on · combien consomme le frigo · quelle est l'humidité</td><td>reads <code>measure_*</code>, <code>meter_power</code>, <code>onoff</code>, <code>locked</code>, <code>target_temperature</code>…</td></tr>
+<tr><td><code>open</code> · <code>close</code> · <code>stop</code> · <code>position</code></td><td>ouvre les volets du salon · ferme les volets · stop the blinds · mets le volet à 40 %</td><td><code>windowcoverings_state</code> up/down/idle, <code>windowcoverings_set</code>, <code>garagedoor_closed</code></td></tr>
+<tr><td><code>lock</code> · <code>unlock</code></td><td>verrouille la porte d'entrée · unlock the front door</td><td><code>locked</code></td></tr>
+<tr><td><code>volume</code> · <code>mute</code> · <code>play</code> · <code>pause</code> · <code>next</code> · <code>previous</code></td><td>mets le volume à 30 · monte le son · coupe le son · pause the music · chanson suivante</td><td><code>volume_set</code> or <code>volume_up/down</code>, <code>volume_mute</code>, <code>speaker_playing</code>, <code>speaker_next/prev</code>, <code>channel_up/down</code></td></tr>
+<tr><td><code>color</code> · <code>white</code></td><td>mets la lampe du salon en rouge · turn the lamp blue · blanc chaud dans le salon</td><td><code>light_hue</code> + <code>light_saturation</code>, <code>light_temperature</code> (0 cold, 1 warm), <code>light_mode</code></td></tr>
+<tr><td><code>flow</code></td><td>lance le scénario bonne nuit · start the movie scene</td><td>flow trigger</td></tr>
+</tbody></table></div>
+<p>Targets are every available device, every room (zone) holding devices, everything at once ("tout", "all"), and enabled flows, read from Homey on every request. A device also answers to its Homey class in English or French ("the radiator", "le chauffage" for a device of class <code>radiator</code>): as a name when it is the only one of its class, otherwise as a hint for the embedding; a room named in the same sentence wins over a class word. A room switched on or off means its <b>lights only</b>, never the fridge; blind words act only on blinds, music words only on speakers. When the text names no target, it uses <code>text_default_target</code> if that device can do it, else the one device that can ("coupe le son" with one speaker), else all of them for a plural ("ferme les volets").</p>
+<p class="note">Tested on the real Homey: on/off, dim, toggle, temperature (Coffee machine), questions, mute/unmute and volume (Speaker). The other intents follow Homey's capability definitions (homey-lib 2.55) and pass the offline test set, but have not met a real blind, lock, colour bulb, alarm or vacuum yet.</p>
+
+<h3>How it decides</h3>
+<!-- FLOW --><figure class="flow"><svg viewBox="0 0 680 1272" role="img" aria-label="Decision flow of POST /api/text: read targets, normalise, decide the action with keywords then the embedding classifier, decide the target by name, word, then embedding, then call the Homey Web API or stop with 422."><defs><marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" fill-opacity=".7"/></marker></defs><rect x="104" y="16" width="280" height="44" rx="7" fill="var(--bg)" stroke="currentColor" stroke-opacity=".45"/><text x="244.0" y="35.0" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Raw text from the decoder</text><text x="244.0" y="51.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">POST /api/text · text/plain or JSON</text><rect x="430" y="16" width="190" height="44" rx="7" fill="var(--bg)" stroke="var(--red)" stroke-width="1.4"/><text x="525.0" y="35.0" text-anchor="middle" font-size="13" font-weight="600" fill="var(--red)">503 text_loading</text><text x="525.0" y="51.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">model still loading (35 s)</text><line x1="386" y1="38" x2="426" y2="38" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><line x1="244" y1="60" x2="244" y2="82" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><rect x="104" y="84" width="280" height="40" rx="7" fill="var(--bg)" stroke="currentColor" stroke-opacity=".45"/><text x="244.0" y="101.0" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Read targets from Homey</text><text x="244.0" y="117.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">devices, zones, flows · every request</text><line x1="244" y1="124" x2="244" y2="144" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><rect x="104" y="146" width="280" height="40" rx="7" fill="var(--bg)" stroke="currentColor" stroke-opacity=".45"/><text x="244.0" y="163.0" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Normalise</text><text x="244.0" y="179.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">lower case, accents removed</text><rect x="430" y="92" width="16" height="12" rx="3" fill="var(--soft)" stroke="var(--blue)" stroke-width="1.6"/><text x="454" y="102" font-size="11.5" fill="var(--mute)">runs the embedding model, ~0.4 s</text><rect x="430" y="114" width="16" height="12" rx="3" fill="var(--bg)" stroke="var(--red)" stroke-width="1.4"/><text x="454" y="124" font-size="11.5" fill="var(--mute)">stops with 422, nothing switched</text><rect x="430" y="136" width="16" height="12" rx="6" fill="var(--bg)" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="4 3"/><text x="454" y="146" font-size="11.5" fill="var(--mute)">question: yes goes right, no goes down</text><line x1="244" y1="186" x2="244" y2="212" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="16" y="239" font-size="13" font-weight="600" fill="var(--mute)">Action</text><rect x="104" y="214" width="280" height="40" rx="20" fill="var(--bg)" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="4 3"/><text x="244.0" y="231.0" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">A question?</text><text x="244.0" y="247.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">quelle est…, est-ce que…, is…, what…</text><rect x="430" y="214.0" width="190" height="40" rx="7" fill="var(--soft)" stroke="none"/><text x="525.0" y="231.0" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">query</text><text x="525.0" y="247.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">read values, change nothing</text><line x1="386" y1="234.0" x2="426" y2="234.0" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="398" y="228.0" text-anchor="start" font-size="11.5" fill="var(--mute)">yes</text><polyline points="620,234.0 650,234.0" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4"/><line x1="244" y1="254" x2="244" y2="268" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="252" y="265" text-anchor="start" font-size="11.5" fill="var(--mute)">no</text><rect x="104" y="270" width="280" height="40" rx="20" fill="var(--bg)" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="4 3"/><text x="244.0" y="287.0" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Flow word, or a flow&#x27;s name?</text><text x="244.0" y="303.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">scénario, scene, routine…</text><rect x="430" y="270.0" width="190" height="40" rx="7" fill="var(--soft)" stroke="none"/><text x="525.0" y="294.5" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">flow</text><line x1="386" y1="290.0" x2="426" y2="290.0" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="398" y="284.0" text-anchor="start" font-size="11.5" fill="var(--mute)">yes</text><polyline points="620,290.0 650,290.0" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4"/><line x1="244" y1="310" x2="244" y2="324" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="252" y="321" text-anchor="start" font-size="11.5" fill="var(--mute)">no</text><rect x="104" y="326" width="280" height="40" rx="20" fill="var(--bg)" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="4 3"/><text x="244.0" y="343.0" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Lock, blind, media word?</text><text x="244.0" y="359.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">verrouille, volets, son, pause, next…</text><rect x="430" y="326.0" width="190" height="40" rx="7" fill="var(--soft)" stroke="none"/><text x="525.0" y="350.5" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">lock · open · close · volume…</text><line x1="386" y1="346.0" x2="426" y2="346.0" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="398" y="340.0" text-anchor="start" font-size="11.5" fill="var(--mute)">yes</text><polyline points="620,346.0 650,346.0" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4"/><line x1="244" y1="366" x2="244" y2="380" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="252" y="377" text-anchor="start" font-size="11.5" fill="var(--mute)">no</text><rect x="104" y="382" width="280" height="40" rx="20" fill="var(--bg)" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="4 3"/><text x="244.0" y="399.0" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Temperature or colour word?</text><text x="244.0" y="415.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">degrés, chauffage, rouge, blanc chaud…</text><rect x="430" y="382.0" width="190" height="40" rx="7" fill="var(--soft)" stroke="none"/><text x="525.0" y="399.0" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">temperature · colour</text><text x="525.0" y="415.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">°C, hue</text><line x1="386" y1="402.0" x2="426" y2="402.0" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="398" y="396.0" text-anchor="start" font-size="11.5" fill="var(--mute)">yes</text><polyline points="620,402.0 650,402.0" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4"/><line x1="244" y1="422" x2="244" y2="436" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="252" y="433" text-anchor="start" font-size="11.5" fill="var(--mute)">no</text><rect x="104" y="438" width="280" height="40" rx="20" fill="var(--bg)" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="4 3"/><text x="244.0" y="455.0" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Level, toggle, on or off word?</text><text x="244.0" y="471.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">40 %, plus fort, bascule, allume, off…</text><rect x="430" y="438.0" width="190" height="40" rx="7" fill="var(--soft)" stroke="none"/><text x="525.0" y="462.5" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">dim · toggle · on · off</text><line x1="386" y1="458.0" x2="426" y2="458.0" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="398" y="452.0" text-anchor="start" font-size="11.5" fill="var(--mute)">yes</text><polyline points="620,458.0 650,458.0" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4"/><line x1="244" y1="478" x2="244" y2="492" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="252" y="489" text-anchor="start" font-size="11.5" fill="var(--mute)">no</text><rect x="104" y="494" width="280" height="52" rx="7" fill="var(--soft)" stroke="var(--blue)" stroke-width="1.6"/><text x="244.0" y="517.0" text-anchor="middle" font-size="13" font-weight="600" fill="var(--blue)">Classify the whole text</text><text x="244.0" y="533.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">classifier on its embedding · confident?</text><rect x="430" y="500.0" width="190" height="40" rx="7" fill="var(--soft)" stroke="none"/><text x="525.0" y="517.0" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">on · off · dim · toggle</text><text x="525.0" y="533.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">p ≥ 0.6, not “other”</text><line x1="386" y1="520.0" x2="426" y2="520.0" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="398" y="514.0" text-anchor="start" font-size="11.5" fill="var(--mute)">yes</text><polyline points="620,520.0 650,520.0" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4"/><line x1="244" y1="546" x2="244" y2="570" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="252" y="563" text-anchor="start" font-size="11.5" fill="var(--mute)">no</text><rect x="104" y="572" width="280" height="40" rx="7" fill="var(--bg)" stroke="var(--red)" stroke-width="1.4"/><text x="244.0" y="589.0" text-anchor="middle" font-size="13" font-weight="600" fill="var(--red)">422 action_not_understood</text><text x="244.0" y="605.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">not a command it knows</text><polyline points="650,234.0 650,634 244,634" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4"/><line x1="244" y1="634" x2="244" y2="652" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="16" y="679" font-size="13" font-weight="600" fill="var(--mute)">Target</text><rect x="104" y="654" width="280" height="40" rx="20" fill="var(--bg)" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="4 3"/><text x="244.0" y="671.0" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">A full name or alias in the text?</text><text x="244.0" y="687.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">a device in the named room wins</text><rect x="430" y="654.0" width="190" height="40" rx="7" fill="var(--soft)" stroke="none"/><text x="525.0" y="678.5" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">that device, room or flow</text><line x1="386" y1="674.0" x2="426" y2="674.0" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="398" y="668.0" text-anchor="start" font-size="11.5" fill="var(--mute)">yes</text><polyline points="620,674.0 650,674.0" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4"/><line x1="244" y1="694" x2="244" y2="708" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="252" y="705" text-anchor="start" font-size="11.5" fill="var(--mute)">no</text><rect x="104" y="710" width="280" height="40" rx="20" fill="var(--bg)" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="4 3"/><text x="244.0" y="734.5" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">tout, all, everything?</text><rect x="430" y="710.0" width="190" height="40" rx="7" fill="var(--soft)" stroke="none"/><text x="525.0" y="727.0" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">everything able to</text><text x="525.0" y="743.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">on/off: lights only</text><line x1="386" y1="730.0" x2="426" y2="730.0" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="398" y="724.0" text-anchor="start" font-size="11.5" fill="var(--mute)">yes</text><polyline points="620,730.0 650,730.0" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4"/><line x1="244" y1="750" x2="244" y2="764" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="252" y="761" text-anchor="start" font-size="11.5" fill="var(--mute)">no</text><rect x="104" y="766" width="280" height="40" rx="20" fill="var(--bg)" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="4 3"/><text x="244.0" y="783.0" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">A specific word of one name?</text><text x="244.0" y="799.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">chambre → Chambre de maître</text><rect x="430" y="766.0" width="190" height="40" rx="7" fill="var(--soft)" stroke="none"/><text x="525.0" y="783.0" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">that device or room</text><text x="525.0" y="799.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">“light” never counts</text><line x1="386" y1="786.0" x2="426" y2="786.0" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="398" y="780.0" text-anchor="start" font-size="11.5" fill="var(--mute)">yes</text><polyline points="620,786.0 650,786.0" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4"/><line x1="244" y1="806" x2="244" y2="820" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="252" y="817" text-anchor="start" font-size="11.5" fill="var(--mute)">no</text><rect x="104" y="822" width="280" height="40" rx="20" fill="var(--bg)" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="4 3"/><text x="244.0" y="839.0" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Nothing specific named?</text><text x="244.0" y="855.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">only light, volets, music…</text><rect x="430" y="822.0" width="190" height="40" rx="7" fill="var(--soft)" stroke="none"/><text x="525.0" y="839.0" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">default target</text><text x="525.0" y="855.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">or the only device able to</text><line x1="386" y1="842.0" x2="426" y2="842.0" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="398" y="836.0" text-anchor="start" font-size="11.5" fill="var(--mute)">yes</text><polyline points="620,842.0 650,842.0" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4"/><line x1="244" y1="862" x2="244" y2="876" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="252" y="873" text-anchor="start" font-size="11.5" fill="var(--mute)">no</text><rect x="104" y="878" width="280" height="52" rx="7" fill="var(--soft)" stroke="var(--blue)" stroke-width="1.6"/><text x="244.0" y="901.0" text-anchor="middle" font-size="13" font-weight="600" fill="var(--blue)">Embed the target words</text><text x="244.0" y="917.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">cosine ≥ 0.89 and 0.015 ahead?</text><rect x="430" y="884.0" width="190" height="40" rx="7" fill="var(--soft)" stroke="none"/><text x="525.0" y="908.5" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">closest name</text><line x1="386" y1="904.0" x2="426" y2="904.0" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="398" y="898.0" text-anchor="start" font-size="11.5" fill="var(--mute)">yes</text><polyline points="620,904.0 650,904.0" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4"/><line x1="244" y1="930" x2="244" y2="954" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="252" y="947" text-anchor="start" font-size="11.5" fill="var(--mute)">no</text><rect x="104" y="956" width="280" height="40" rx="7" fill="var(--bg)" stroke="var(--red)" stroke-width="1.4"/><text x="244.0" y="973.0" text-anchor="middle" font-size="13" font-weight="600" fill="var(--red)">422 target_not_understood</text><text x="244.0" y="989.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">too far, or two names too close</text><polyline points="650,674.0 650,1018 244,1018" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4"/><line x1="244" y1="1018" x2="244" y2="1036" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="16" y="1063" font-size="13" font-weight="600" fill="var(--mute)">Run</text><rect x="104" y="1038" width="280" height="40" rx="20" fill="var(--bg)" stroke="currentColor" stroke-opacity=".45" stroke-dasharray="4 3"/><text x="244.0" y="1062.5" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">dry_run?</text><rect x="430" y="1038" width="190" height="40" rx="7" fill="var(--bg)" stroke="var(--ok)" stroke-width="1.4"/><text x="525.0" y="1055.0" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ok)">200, nothing switched</text><text x="525.0" y="1071.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">what it understood</text><line x1="386" y1="1058" x2="426" y2="1058" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="398" y="1052" text-anchor="start" font-size="11.5" fill="var(--mute)">yes</text><line x1="244" y1="1078" x2="244" y2="1092" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><text x="252" y="1089" text-anchor="start" font-size="11.5" fill="var(--mute)">no</text><rect x="104" y="1094" width="516" height="104" rx="7" fill="var(--soft)" stroke="var(--blue)" stroke-width="2"/><text x="120" y="1116" font-size="13" font-weight="600" fill="var(--blue)">Homey Web API, localhost:4859, Bearer key</text><text x="120" y="1136" font-size="12" font-weight="600" fill="currentColor">device</text><text x="234" y="1136" font-size="12" class="mono" fill="currentColor">PUT …/devices/device/{id}/capability/{capability}   {value}</text><text x="120" y="1154" font-size="12" font-weight="600" fill="currentColor">capability</text><text x="234" y="1154" font-size="12" fill="currentColor">the first one the device has for the intent</text><text x="120" y="1172" font-size="12" font-weight="600" fill="currentColor">flow</text><text x="234" y="1172" font-size="12" class="mono" fill="currentColor">POST …/flow/flow/{id}/trigger</text><text x="120" y="1190" font-size="12" font-weight="600" fill="currentColor">room · all</text><text x="234" y="1190" font-size="12" fill="currentColor">every member able to; on/off only switches lights</text><line x1="244" y1="1198" x2="244" y2="1218" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" marker-end="url(#fa)"/><rect x="104" y="1220" width="280" height="40" rx="7" fill="var(--bg)" stroke="var(--ok)" stroke-width="1.4"/><text x="244.0" y="1237.0" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ok)">200 with the result</text><text x="244.0" y="1253.0" text-anchor="middle" font-size="11.5" fill="var(--mute)">understood, result, say, timing_ms</text></svg><figcaption class="cap">Every request takes one path from top to bottom. Keywords and names come first and cost about 50 ms; the blue steps run the embedding model and add about 0.4 s each, and only run when the words alone are not enough. A dim command with neither a level nor a direction stops with <code>422 level_not_understood</code>; an intent the target cannot carry out stops with <code>422 unsupported</code>.</figcaption></figure><!-- /FLOW -->
+<p>The embedding model is <b>multilingual-e5-small</b> (12 layers, 384 dimensions, about 100 languages). The board's numpy runs it in about 0.4 s per sentence on the two CPU cores, and only when the words alone are not enough: a command that names its device takes about 50 ms before Homey. Embeddings decide what they do well (paraphrases, French names said in English, commands with no verb). Rules decide what they do badly: "turn on the light" and "turn off the light" are 0.99 similar to the model, so on and off always come from keywords when there is one.</p>
+<p>Speech-to-text noise: <code>[unk]</code> and <code>&lt;unk&gt;</code> markers are removed before reading the text, and a unit of temperature ("degrees", "degrés", "°") decides the intent whatever verb was heard, so "pause … degrees" is never a media pause.</p>
+<p class="note">When in doubt it refuses instead of guessing. Below a similarity of 0.89, when two targets score within 0.015 of each other, or when the text names no target ("allume la lumière"), the answer is <code>422 not_understood</code> and nothing is switched.</p>
+
+<h3>When it does not understand</h3>
+<div class="cb"><pre><code>{ "error": { "code": "not_understood",
+    "message": "No device, room or flow matches the text closely enough",
+    "details": { "reason": "target_not_understood", "action": "on", "target_phrase": "la télé",
+                 "candidates": [ { "name": "Cuisine", "kind": "zone", "score": 0.876 } ] } } }</code></pre></div>
+<div class="tw"><table class="stack"><thead><tr><th>reason</th><th>Means</th><th>What to do</th></tr></thead><tbody>
+<tr><td><code>action_not_understood</code></td><td>Not a light command ("quelle heure est-il"); <code>action_scores</code> shows the classifier's view</td><td>Normal for other requests</td></tr>
+<tr><td><code>no_target_named</code></td><td>An action with no device, room or flow ("allume la lumière")</td><td>Set <code>text_default_target</code></td></tr>
+<tr><td><code>target_not_understood</code></td><td>No name close enough, or two too close</td><td>Add an alias in <code>text_aliases</code></td></tr>
+<tr><td><code>unsupported</code> (code)</td><td>The target cannot do it: "Frigo cannot do 'mute'"; <code>details.can</code> lists what it can do</td><td>Name another device</td></tr>
+<tr><td><code>out_of_range</code> (code)</td><td>"Coffee machine accepts 12 to 32 °C, not 50 °C"</td><td>Say a value in range</td></tr>
+<tr><td><code>target_not_recognised</code></td><td>The speech-to-text marked a word as unknown (<code>[unk]</code>) and no target was named; the default target is not used, since the unknown word may have been the device</td><td>Repeat, or add the word to the decoder's phrase list</td></tr>
+<tr><td><code>level_not_understood</code></td><td>A brightness command with no level or direction</td><td>Say a percentage</td></tr>
+</tbody></table></div>
+<p>A <code>503 text_loading</code> during the first 35 seconds after a restart means the model is still loading; the other endpoints work meanwhile.</p>
+
+<h3>Tuning: aliases and a default target</h3>
+<p>Aliases add other names, in any language, for a device, zone or flow (by name or id). They are matched as words first, then by embedding. Use them for names people really say:</p>
+<div class="cb"><pre><code>"text_aliases": {
+  "Plafonnier":        ["ceiling light", "lustre"],
+  "Chambre de maître": ["bedroom", "ma chambre"],
+  "Test Switch":       ["lumière de test"]
+},
+"text_default_target": "Test Switch"</code></pre></div>
+<p>Every decision is logged: <code>journalctl -u homey-api -f</code> shows the text, what it became, the spoken reply and the time taken.</p>
+
+<h3>What else Homey offers, not wired to voice yet</h3>
+<p>Homey defines 77 settable device capabilities (homey-lib 2.55). Those not mapped above are reachable today with <code>PUT /api/devices/{device}/capabilities/{cap}</code>: thermostat and fan modes, oven, washer and dryer programmes, camera pan/tilt/zoom, EV charging, target humidity, hot water and more. Beyond devices, this Homey's action cards include presence (mark someone home, away or asleep), push notifications, logic variables, enabling or disabling flows, and alarm clocks; the simplest way to voice-control those is a flow that runs them, triggered by name ("lance le scénario …").</p>
+
+<h2 id="dummy">A dummy light for testing, with no Homey device needed</h2>
+<p>The service has a built-in virtual light called <b>Dummy Light</b> (id <code>virtual-light</code>, zone <code>Virtual</code>). It behaves like a real dimmable bulb: it shows up in <code>/api/devices</code> and <code>/api/lights</code>, accepts on, off, toggle, dim and capability calls, and is switched by <code>/api/lights/on</code> and <code>/off</code>. Its state lives on the board in <code>virtual-state.json</code>, next to <code>homey_api.py</code>, so it survives restarts. It works even before a Homey API key is configured.</p>
+<div class="cb"><pre><code>curl -X POST -H "X-API-Key: $TOKEN" $API/api/devices/dummy/on
+curl -X POST -H "X-API-Key: $TOKEN" $API/api/devices/dummy/off
+curl -X POST -H "X-API-Key: $TOKEN" -d '{"value":30}' $API/api/devices/dummy/dim
+curl -H "X-API-Key: $TOKEN" $API/api/devices/dummy        # current state</code></pre></div>
+<p>Each change is written to the service log (<code>journalctl -u homey-api -f</code>), so you can watch the light "switch". Set <code>"virtual_devices": false</code> in the config to remove it.</p>
+
+<h2 id="auth">Authentication uses two keys, one on each side</h2>
+<p><b>Your clients → Control API.</b> If <code>api_token</code> is set in the config, every request except <code>/api/health</code> and <code>/docs</code> must carry it, in either form:</p>
+<div class="cb"><pre><code>X-API-Key: your-api-token
+Authorization: Bearer your-api-token</code></pre></div>
+<p>A missing or wrong token returns <code>401 unauthorized</code>. With <code>api_token</code> empty, the API is open to anyone on the network.</p>
+<p><b>Control API → Homey.</b> The service talks to Homey with a Homey API key stored on the board as <code>homey_token</code>. Clients never see it. Clients with the client token can replace it with <code>PUT /api/config/homey</code> but never read it back: only its last four characters are shown. If Homey rejects it, calls return <code>502 homey_unauthorized</code>. <a href="#setup">Setup</a> explains how to create one.</p>
+
+<h2 id="architecture">Architecture: a thin gateway in front of Homey, all on the board</h2>
+<p>Everything runs on the SL2619 board (<code>&lt;board-ip&gt;</code>, Linux with systemd). The Control API is a translation layer: clients speak its simple REST API, and it turns each call into Homey Web API calls. It accepts names instead of ids and brightness in 0–100 instead of 0–1, and it keeps the Homey API key on the board. Clients only ever hold the Control API token.</p>
+<div class="cb"><pre><code>Client (curl, Python, app…)
+   │  HTTP/1.1 + JSON, X-API-Key            port 8090
+   ▼
+Homey Control API   homey_api.py, systemd service homey-api
+   ├─ /api/text     textcmd.py: rules + multilingual-e5-small embeddings in numpy
+   ├─ Dummy Light   answered here, state in virtual-state.json
+   │
+   │  HTTP + JSON on 127.0.0.1, Authorization: Bearer &lt;Homey key&gt;   port 4859
+   ▼
+Homey SHS           Docker container homey-shs (host network)
+   └─ apps and devices: Virtual Devices → "Test Switch"; real bulbs via Zigbee, Z-Wave, Matter…</code></pre></div>
+<div class="tw"><table class="stack"><thead><tr><th>Component</th><th>Runs as</th><th>Technology</th></tr></thead><tbody>
+<tr><td>Homey Control API</td><td>systemd unit <code>homey_control_api</code>, files in <code>sl2610-examples/homey_control_api</code></td><td>Python 3.12, standard library only: <code>http.server.ThreadingHTTPServer</code> (one thread per request), a small regex route table, <code>urllib.request</code> to call Homey</td></tr>
+<tr><td>Text commands</td><td>inside the same process, model in <code>models/multilingual-e5-small-numpy</code> (290 MB), embedding cache in <code>text-cache.npz</code></td><td><code>textcmd.py</code>: sentencepiece tokenizer in plain Python and the transformer in numpy (<code>np.einsum</code>, two threads), no ML runtime</td></tr>
+<tr><td>Homey Self-Hosted Server</td><td>Docker container <code>homey-shs</code>, image <code>ghcr.io/athombv/homey-shs</code></td><td>Athom's Homey platform and its apps</td></tr>
+<tr><td>Also on the board, not used by the API</td><td>containers <code>matter-server</code>, <code>homeassistant</code> (port 8123)</td><td>Home Assistant and python-matter-server</td></tr>
+</tbody></table></div>
+<div class="tw"><table class="stack"><thead><tr><th>Link</th><th>Protocol</th><th>Auth</th></tr></thead><tbody>
+<tr><td>Client → Control API</td><td>HTTP/1.1 REST, JSON bodies, port 8090, plain HTTP on the LAN (no TLS)</td><td><code>X-API-Key</code> or <code>Authorization: Bearer</code> with the Control API token</td></tr>
+<tr><td>Control API → Homey</td><td>Homey Web API over HTTP on localhost:4859: <code>/api/manager/zones/zone/</code>, <code>/api/manager/devices/device/</code>, <code>PUT …/device/{id}/capability/{cap}</code>, <code>/api/manager/flow/…/trigger</code></td><td><code>Authorization: Bearer</code> with the Homey API key</td></tr>
+<tr><td>Homey → device</td><td>Whatever the device uses (Zigbee, Z-Wave, Matter, Wi-Fi). Test Switch is virtual, with no radio at all</td><td>Handled by Homey</td></tr>
+</tbody></table></div>
+<p class="note">No framework and no pip packages are used, because the board image has Python and numpy but no pip. The server is not built for heavy traffic, which does not matter for device control on a LAN.</p>
+
+<h2 id="devices-ref">Naming devices: an id, a full name or a unique part of a name</h2>
+<p>Wherever a path has <code>{device}</code>, the API resolves it in this order:</p>
+<div class="tw"><table class="stack"><thead><tr><th>Step</th><th>Rule</th><th>Example</th></tr></thead><tbody>
+<tr><td>1</td><td>Exact Homey device id</td><td><code>3f2a…c91</code></td></tr>
+<tr><td>2</td><td>Full name, any case</td><td><code>ceiling light</code></td></tr>
+<tr><td>3</td><td>Part of a name, if only one device contains it</td><td><code>ceiling</code></td></tr>
+</tbody></table></div>
+<p>If a part of a name matches several devices, the call returns <code>409 ambiguous_device</code> and lists the matches, so nothing gets switched by accident. URL-encode spaces as <code>%20</code>.</p>
+
+<h2 id="endpoints">Endpoints</h2>
+<div class="tw"><table class="stack"><thead><tr><th>Method</th><th>Path</th><th>Does</th></tr></thead><tbody>
+<tr><td><span class="m get">GET</span></td><td><code>/api/health</code></td><td>Service status and Homey connection (no token)</td></tr>
+<tr><td><span class="m get">GET</span></td><td><code>/api/devices</code></td><td>All devices, with filters</td></tr>
+<tr><td><span class="m get">GET</span></td><td><code>/api/devices/{device}</code></td><td>One device with every capability</td></tr>
+<tr><td><span class="m">POST</span></td><td><code>/api/devices/{device}/on</code></td><td>Switch on</td></tr>
+<tr><td><span class="m">POST</span></td><td><code>/api/devices/{device}/off</code></td><td>Switch off</td></tr>
+<tr><td><span class="m">POST</span></td><td><code>/api/devices/{device}/toggle</code></td><td>Invert the current on/off state</td></tr>
+<tr><td><span class="m">POST</span></td><td><code>/api/devices/{device}/dim</code></td><td>Brightness in percent, 0 to 100</td></tr>
+<tr><td><span class="m get">GET</span></td><td><code>/api/devices/{device}/capabilities/{cap}</code></td><td>Read one capability</td></tr>
+<tr><td><span class="m">PUT</span></td><td><code>/api/devices/{device}/capabilities/{cap}</code></td><td>Set any writable capability</td></tr>
+<tr><td><span class="m get">GET</span></td><td><code>/api/lights</code></td><td>Lights only</td></tr>
+<tr><td><span class="m">POST</span></td><td><code>/api/lights/on</code>, <code>/off</code></td><td>Every available light at once</td></tr>
+<tr><td><span class="m get">GET</span></td><td><code>/api/zones</code></td><td>Rooms and zones</td></tr>
+<tr><td><span class="m get">GET</span></td><td><code>/api/flows</code></td><td>Flows and advanced flows</td></tr>
+<tr><td><span class="m">POST</span></td><td><code>/api/flows/{flow}/trigger</code></td><td>Start a flow by id or full name</td></tr>
+<tr><td><span class="m get">GET</span></td><td><code>/api/config/homey</code></td><td>Homey address, key (last 4 characters only) and whether Homey accepts it</td></tr>
+<tr><td><span class="m">PUT</span></td><td><code>/api/config/homey</code></td><td>Change the Homey API key or address: checked on Homey, saved, used at once</td></tr>
+<tr><td><span class="m del">DELETE</span></td><td><code>/api/config/homey</code></td><td>Forget the Homey key (the Dummy Light keeps working)</td></tr>
+<tr><td><span class="m">POST</span></td><td><code>/api/text</code></td><td>Understand and run a spoken command or answer a question (see <a href="#text">Voice commands</a>)</td></tr>
+</tbody></table></div>
+
+<div class="ep"><span class="m get">GET</span><h3>/api/health</h3></div>
+<p>No token needed. <code>status</code> is <code>ok</code>, or <code>degraded</code> when Homey can't be reached or rejects the key; <code>homey</code> then holds the error code.</p>
+<div class="cb"><pre><code>{ "status": "ok", "version": "1.3.0", "homey_url": "http://127.0.0.1:4859",
+  "homey_configured": true, "homey": "connected", "text_commands": "ready" }</code></pre></div>
+
+<div class="ep"><span class="m get">GET</span><h3>/api/devices</h3></div>
+<p>Sorted by zone, then name. Every query parameter is optional, and they can be combined.</p>
+<div class="tw"><table class="stack"><thead><tr><th>Parameter</th><th>Keeps devices whose</th><th>Example</th></tr></thead><tbody>
+<tr><td><code>class</code></td><td>Homey class equals it</td><td><code>?class=socket</code></td></tr>
+<tr><td><code>zone</code></td><td>zone id or zone name equals it</td><td><code>?zone=Kitchen</code></td></tr>
+<tr><td><code>capability</code></td><td>capabilities include it</td><td><code>?capability=dim</code></td></tr>
+<tr><td><code>q</code></td><td>name contains it</td><td><code>?q=lamp</code></td></tr>
+</tbody></table></div>
+<p>Each device looks like this. <code>on</code> is present only for devices that can be switched.</p>
+<div class="cb"><pre><code>{
+  "id": "3f2a…c91",
+  "name": "Ceiling Light",
+  "class": "light",
+  "zone": { "id": "9b1e…", "name": "Living room" },
+  "available": true,
+  "driver": "homey:app:com.philips.hue.zigbee:bulb",
+  "on": false,
+  "capabilities": {
+    "onoff": { "value": false, "type": "boolean", "title": "Turned on", "setable": true, "getable": true },
+    "dim":   { "value": 0.5, "type": "number", "title": "Dim level", "setable": true, "getable": true, "min": 0, "max": 1 }
+  }
+}</code></pre></div>
+
+<div class="ep"><span class="m">POST</span><h3>/api/devices/{device}/on · off · toggle</h3></div>
+<p>No body. Works for any device with the <code>onoff</code> capability: lights, sockets, switches, fans. <code>previous</code> is the state before the call.</p>
+<div class="cb"><pre><code>curl -X POST -H "X-API-Key: $TOKEN" $API/api/devices/ceiling/toggle
+
+{ "device": { "id": "3f2a…c91", "name": "Ceiling Light" },
+  "capability": "onoff", "value": true, "previous": false, "on": true }</code></pre></div>
+
+<div class="ep"><span class="m">POST</span><h3>/api/devices/{device}/dim</h3></div>
+<p>Body <code>{"value": 0–100}</code>, in percent. The API converts it to Homey's 0–1 scale. On most lights, a brightness above 0 also turns the light on.</p>
+<div class="cb"><pre><code>curl -X POST -H "X-API-Key: $TOKEN" -d '{"value":75}' $API/api/devices/ceiling/dim
+
+{ "device": { "id": "3f2a…c91", "name": "Ceiling Light" },
+  "capability": "dim", "value": 0.75, "previous": 0.5, "brightness": 75 }</code></pre></div>
+
+<div class="ep"><span class="m">PUT</span><h3>/api/devices/{device}/capabilities/{cap}</h3></div>
+<p>The general way to use any device. Body <code>{"value": …}</code>, in Homey's native unit. The value is checked against the capability's type and its <code>min</code> and <code>max</code> before being sent. Booleans also accept <code>"on"</code>, <code>"off"</code>, <code>"true"</code>, <code>"false"</code>, <code>1</code> and <code>0</code>.</p>
+<div class="cb"><pre><code># Warm white, thermostat to 21 °C, blinds half open
+curl -X PUT -H "X-API-Key: $TOKEN" -d '{"value":0.8}' $API/api/devices/ceiling/capabilities/light_temperature
+curl -X PUT -H "X-API-Key: $TOKEN" -d '{"value":21}'  $API/api/devices/thermostat/capabilities/target_temperature
+curl -X PUT -H "X-API-Key: $TOKEN" -d '{"value":0.5}' $API/api/devices/blinds/capabilities/windowcoverings_set</code></pre></div>
+<p><code>GET</code> on the same path returns the capability with its current value, type, unit and limits.</p>
+
+<div class="ep"><span class="m">POST</span><h3>/api/lights/on · off</h3></div>
+<p>Switches every available light. Accepts the same filters as <code>/api/devices</code>, so <code>/api/lights/off?zone=Kitchen</code> only touches the kitchen. One failing light does not stop the others: each result carries either the new state or an <code>error</code>.</p>
+<div class="cb"><pre><code>{ "action": "off", "count": 2, "results": [
+    { "device": { "id": "…", "name": "Kitchen Lamp" }, "capability": "onoff", "value": false, "previous": true, "on": false },
+    { "device": { "id": "…", "name": "Porch" }, "error": { "code": "homey_error", "message": "Device unreachable" } } ] }</code></pre></div>
+<p class="note">A device counts as a light if its class is <code>light</code>, or if it has colour (<code>light_hue</code>), or if it is dimmable and its class is <code>socket</code> or <code>other</code>, which covers dimmers set up as plugs.</p>
+
+<div class="ep"><span class="m">POST</span><h3>/api/flows/{flow}/trigger</h3></div>
+<p>Starts a flow by id, or by its full name in any case. <code>GET /api/flows</code> lists them, and <code>triggerable</code> tells which ones can be started this way (flows with a manual "This flow is started" card).</p>
+<div class="cb"><pre><code>curl -X POST -H "X-API-Key: $TOKEN" "$API/api/flows/Good%20night/trigger"
+
+{ "flow": { "id": "a71c…", "name": "Good night" }, "triggered": true }</code></pre></div>
+
+<div class="ep"><span class="m">PUT</span><h3>/api/config/homey</h3></div>
+<p>Replaces the Homey API key, the Homey address, or both, with no restart and no SSH. The service first tries the new key on Homey: if Homey refuses it or cannot be reached, nothing is saved and the current key keeps working. Once accepted, it is written to <code>config.json</code> (readable by root only) and used by the next request. Responses and logs only ever show the last four characters of a key.</p>
+<div class="cb"><pre><code>curl -X PUT -H "X-API-Key: $TOKEN" -d '{"key": "new-homey-api-key"}' "$API/api/config/homey"
+
+{ "saved": [ "homey_token" ], "url": "http://127.0.0.1:4859", "key": "…cd11", "status": "connected", "devices": 5 }</code></pre></div>
+<div class="tw"><table class="stack"><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
+<tr><td><code>key</code></td><td>The Homey API key (<code>token</code> is accepted too)</td></tr>
+<tr><td><code>url</code></td><td>Optional Homey address, such as <code>http://127.0.0.1:4859</code></td></tr>
+<tr><td><code>verify</code></td><td>Default <code>true</code>. <code>false</code> saves without asking Homey, for a Homey that is still starting</td></tr>
+</tbody></table></div>
+<p class="note">These three endpoints need a client <code>api_token</code> to be set. Without one they answer <code>403 config_locked</code>, since anyone on the network could otherwise redirect the service to another key. A key also set by the <code>HOMEY_API_HOMEY_TOKEN</code> environment variable is applied at once, but the variable wins again at the next restart; the response says so in <code>warning</code>.</p>
+
+<h2 id="capabilities">Capabilities you will use most</h2>
+<p>A device's own list is in <code>GET /api/devices/{device}</code>. Values use Homey's units.</p>
+<div class="tw"><table class="stack"><thead><tr><th>Capability</th><th>Type</th><th>Values</th><th>Found on</th></tr></thead><tbody>
+<tr><td><code>onoff</code></td><td>boolean</td><td>true, false</td><td>Lights, plugs, switches</td></tr>
+<tr><td><code>dim</code></td><td>number</td><td>0 to 1 (use <code>/dim</code> for percent)</td><td>Dimmable lights</td></tr>
+<tr><td><code>light_hue</code></td><td>number</td><td>0 to 1, around the colour wheel</td><td>Colour lights</td></tr>
+<tr><td><code>light_saturation</code></td><td>number</td><td>0 to 1</td><td>Colour lights</td></tr>
+<tr><td><code>light_temperature</code></td><td>number</td><td>0 cold to 1 warm</td><td>Tunable white</td></tr>
+<tr><td><code>light_mode</code></td><td>enum</td><td>color, temperature</td><td>Colour lights</td></tr>
+<tr><td><code>target_temperature</code></td><td>number</td><td>°C</td><td>Thermostats</td></tr>
+<tr><td><code>windowcoverings_set</code></td><td>number</td><td>0 closed to 1 open</td><td>Blinds, shutters</td></tr>
+<tr><td><code>locked</code></td><td>boolean</td><td>true, false</td><td>Locks</td></tr>
+<tr><td><code>volume_set</code></td><td>number</td><td>0 to 1</td><td>Speakers</td></tr>
+<tr><td><code>measure_*</code>, <code>alarm_*</code></td><td>number, boolean</td><td>read-only</td><td>Sensors</td></tr>
+</tbody></table></div>
+
+<h2 id="errors">Errors always have the same shape</h2>
+<div class="cb"><pre><code>{ "error": { "code": "ambiguous_device", "message": "Several devices match 'lamp'",
+             "details": { "matches": [ { "id": "…", "name": "Kitchen Lamp" }, { "id": "…", "name": "Desk Lamp" } ] } } }</code></pre></div>
+<div class="tw"><table class="stack"><thead><tr><th>HTTP</th><th>Code</th><th>Meaning</th></tr></thead><tbody>
+<tr><td>400</td><td><code>invalid_json</code></td><td>The body is not valid JSON</td></tr>
+<tr><td>400</td><td><code>missing_value</code></td><td>No <code>value</code> in the body</td></tr>
+<tr><td>400</td><td><code>invalid_value</code>, <code>out_of_range</code></td><td>Wrong type, or outside the capability's limits</td></tr>
+<tr><td>400</td><td><code>unsupported_capability</code></td><td>The device doesn't have it; <code>details.capabilities</code> lists what it has</td></tr>
+<tr><td>400</td><td><code>read_only_capability</code></td><td>Sensor values can't be set</td></tr>
+<tr><td>400</td><td><code>homey_key_rejected</code></td><td>Homey refused the key sent to <code>PUT /api/config/homey</code>; nothing was saved</td></tr>
+<tr><td>401</td><td><code>unauthorized</code></td><td>Missing or wrong client token</td></tr>
+<tr><td>404</td><td><code>device_not_found</code>, <code>flow_not_found</code>, <code>not_found</code></td><td>Nothing matches the name or path</td></tr>
+<tr><td>403</td><td><code>config_locked</code></td><td>The config endpoints need a client <code>api_token</code> to be set first</td></tr>
+<tr><td>405</td><td><code>method_not_allowed</code></td><td>Right path, wrong HTTP method</td></tr>
+<tr><td>409</td><td><code>ambiguous_device</code></td><td>The name matches several devices</td></tr>
+<tr><td>502</td><td><code>homey_unauthorized</code></td><td>Homey rejected the Homey API key</td></tr>
+<tr><td>502</td><td><code>homey_unreachable</code>, <code>homey_error</code></td><td>Homey is down, or refused the change</td></tr>
+<tr><td>503</td><td><code>homey_not_configured</code></td><td>No Homey API key yet: send one to <code>PUT /api/config/homey</code> (the Dummy Light still works)</td></tr>
+</tbody></table></div>
+
+<h2 id="setup">Setup on the board: install, a client token, then the Homey key</h2>
+<p>The example's <code>README.md</code> has the full steps. In short, from <code>/home/root/sl2610-examples</code> with the repository's virtual environment active:</p>
+<div class="cb"><pre><code>python homey_control_api/setup_demo.py          # downloads and converts the language model (once)
+cp homey_control_api/config.example.json homey_control_api/config.json
+# set "api_token" in config.json to a long random string, then:
+python homey_control_api/homey_api.py</code></pre></div>
+<h3>The Homey API key</h3>
+<p>Open the Homey web app (<code>http://&lt;board-ip&gt;:4859</code>), go to <b>Settings → API Keys → New API Key</b>, and give it these scopes: <code>homey.device.readonly</code>, <code>homey.device.control</code>, <code>homey.zone.readonly</code>, <code>homey.flow.readonly</code> and <code>homey.flow.start</code>. Copy the key: Homey shows it only once. Then give it to the running service, from any machine on the network. It is checked on Homey and used at once, with no restart:</p>
+<div class="cb"><pre><code>curl -X PUT -H "X-API-Key: $TOKEN" -d '{"key": "paste-the-homey-api-key"}' http://&lt;board-ip&gt;:8090/api/config/homey</code></pre></div>
+<p>To replace the key later, for example after revoking it in Homey, send the new one the same way. Setting <code>homey_token</code> in <code>config.json</code> and restarting works too.</p>
+<h3>Settings</h3>
+<p><code>config.json</code> sits next to <code>homey_api.py</code>; every key is optional:</p>
+<div class="cb"><pre><code>{
+  "homey_url": "http://127.0.0.1:4859",
+  "homey_token": "",
+  "listen": "0.0.0.0",
+  "port": 8090,
+  "api_token": "a-long-random-string-for-clients",
+  "virtual_devices": true,
+  "state_file": "virtual-state.json next to homey_api.py",
+  "text_enabled": true,
+  "text_model": "models/multilingual-e5-small-numpy in the repository",
+  "text_cache": "text-cache.npz next to homey_api.py",
+  "text_threads": 2,
+  "text_min_score": 0.89,
+  "text_dim_step": 20,
+  "text_temp_step": 1,
+  "text_default_target": "",
+  "text_aliases": {}
+}</code></pre></div>
+<p>The <code>text_*</code> keys drive <a href="#text">voice commands</a>. <code>text_dim_step</code> is how many points "plus fort" or "baisse" change brightness, volume or position; <code>text_temp_step</code> how many °C "plus chaud" or "cooler" change a setpoint. The model in <code>text_model</code> is <code>intfloat/multilingual-e5-small</code>, converted by <code>setup_demo.py</code> (or <code>tools/export_model.py</code>) to plain numpy files.</p>
+<p>Each setting can also come from an environment variable: <code>HOMEY_API_HOMEY_TOKEN</code>, <code>HOMEY_API_PORT</code>, and so on. Set <code>HOMEY_API_CONFIG</code> to use another config file.</p>
+<h3>Run it as a service</h3>
+<p><code>homey_control_api.service.example</code> runs it under systemd after Homey at boot:</p>
+<div class="cb"><pre><code>systemctl restart homey_control_api      # after editing config.json
+systemctl status homey_control_api
+journalctl -u homey_control_api -f       # one log line per request</code></pre></div>
+<p class="note">Requests travel over plain HTTP on your local network. Keep port 8090 off the internet, or put a TLS reverse proxy in front of it before opening it to the outside.</p>
+</main>
+
+<footer class="wrap">Homey Control API 1.3.0 · Runs beside Homey Self-Hosted Server on the SL2610 board · <code>GET /docs</code> serves this page from the board</footer>
+
+<script>
+{
+  const s = document.getElementById('rs');
+  const nodes = [
+    {t:'Your app', d:'curl, script, dashboard'},
+    {t:'Homey Control API', d:'board :8090', hot:true},
+    {t:'Homey SHS', d:'board :4859'},
+    {t:'Device', d:'Zigbee, Matter, Wi-Fi'}
+  ];
+  const calls = ['POST /api/devices/ceiling/on', 'PUT …/capability/onoff', 'onoff = true'];
+  const draw = () => {
+    const W = s.clientWidth, H = s.clientHeight, vert = W < 600;
+    const n = nodes.length, pad = 16;
+    let out = '<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--blue)"/></marker></defs>';
+    const box = [];
+    if (!vert) {
+      const bw = Math.min(190, (W - pad * 2 - 60 * (n - 1)) / n), gap = (W - pad * 2 - bw * n) / (n - 1), bh = 78, y = H / 2 - bh / 2 + 10;
+      nodes.forEach((d, i) => box.push({x: pad + i * (bw + gap), y, w: bw, h: bh}));
+    } else {
+      const bh = 50, gap = (H - pad * 2 - bh * n) / (n - 1), bw = Math.min(260, W - 40);
+      nodes.forEach((d, i) => box.push({x: (W - bw) / 2, y: pad + i * (bh + gap), w: bw, h: bh}));
+    }
+    box.forEach((b, i) => {
+      if (i === n - 1) return;
+      const c = box[i + 1];
+      if (!vert) {
+        const y = b.y + b.h / 2, x1 = b.x + b.w + 4, x2 = c.x - 6;
+        out += `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="var(--blue)" stroke-width="2" marker-end="url(#ar)"/>`;
+        out += `<text x="${(x1 + x2) / 2}" y="${b.y - 14}" text-anchor="middle" font-size="13" fill="var(--mute)">${calls[i].length * 6.6 > c.x - b.x ? calls[i].split(' ').pop() : calls[i]}</text>`;
+      } else {
+        const x = W / 2, y1 = b.y + b.h + 3, y2 = c.y - 5;
+        out += `<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="var(--blue)" stroke-width="2" marker-end="url(#ar)"/>`;
+        out += `<text x="${x + 10}" y="${(y1 + y2) / 2 + 4}" font-size="13" fill="var(--mute)">${calls[i]}</text>`;
+      }
+    });
+    box.forEach((b, i) => {
+      const d = nodes[i], fill = d.hot ? 'var(--blue)' : 'var(--bg)', ink = d.hot ? '#fff' : 'var(--ink)', sub = d.hot ? 'rgba(255,255,255,.8)' : 'var(--mute)';
+      out += `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8" fill="${fill}" stroke="${d.hot ? 'none' : 'var(--rule)'}"/>`;
+      const cy = b.y + b.h / 2;
+      out += `<text x="${b.x + b.w / 2}" y="${cy - (vert ? 2 : 4)}" text-anchor="middle" font-size="15" font-weight="600" fill="${ink}" style="stroke:none">${d.t}</text>`;
+      out += `<text x="${b.x + b.w / 2}" y="${cy + (vert ? 16 : 18)}" text-anchor="middle" font-size="13" fill="${sub}" style="stroke:none">${d.d}</text>`;
+    });
+    if (!vert) out += `<text x="${box[1].x + box[1].w / 2}" y="${box[1].y + box[1].h + 26}" text-anchor="middle" font-size="13" fill="var(--mute)">finds device by name, checks value</text>`;
+    s.innerHTML = out;
+  };
+  const ro = new ResizeObserver(draw);
+  ro.observe(s);
+
+  document.querySelectorAll('.cb').forEach(cb => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = 'Copy';
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(cb.querySelector('code').textContent); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+    cb.appendChild(b);
+  });
+}
+</script>
+</body>
+</html>

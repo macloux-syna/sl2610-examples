@@ -1,0 +1,15 @@
+{
+  "homey_url": "http://127.0.0.1:4859",
+  "homey_token": "",
+  "listen": "0.0.0.0",
+  "port": 8090,
+  "api_token": "",
+  "virtual_devices": false,
+  "text_enabled": true,
+  "text_threads": 2,
+  "text_min_score": 0.89,
+  "text_dim_step": 20,
+  "text_temp_step": 1,
+  "text_default_target": "",
+  "text_aliases": {}
+}

@@ -1,0 +1,3 @@
+# Extras to install alongside ../requirements.txt in the repository venv.
+# None: the service uses the Python standard library, numpy for text commands,
+# and huggingface_hub (in ../requirements.txt) in setup_demo.py.
